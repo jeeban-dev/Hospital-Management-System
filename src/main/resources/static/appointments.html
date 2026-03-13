@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Appointments - HMS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="index.html" class="brand">🏥 <span>MediCare</span> HMS</a>
+    <div class="nav">
+      <a href="index.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="doctors.html">Doctors</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="book-appointment.html">Book</a>
+    </div>
+    <div id="nav-right"></div>
+  </nav>
+
+  <div class="page-wrapper">
+
+    <div class="page-actions">
+      <div>
+        <div class="page-title">Appointments</div>
+        <div class="page-subtitle">View and manage all appointments</div>
+      </div>
+      <a href="book-appointment.html" class="btn btn-primary">+ Book New</a>
+    </div>
+
+    <!-- Filter toolbar -->
+    <div class="toolbar">
+      <input type="text" id="search-input" class="search-box"
+             placeholder="Search by patient name, doctor or reason..."
+             oninput="filterAppointments()" />
+      <select id="filter-status" onchange="filterAppointments()">
+        <option value="all">All Statuses</option>
+        <option value="PENDING">Pending</option>
+        <option value="CONFIRMED">Confirmed</option>
+        <option value="COMPLETED">Completed</option>
+        <option value="CANCELLED">Cancelled</option>
+      </select>
+      <button class="btn btn-secondary" onclick="loadAppointments()">Refresh</button>
+    </div>
+
+    <div id="appt-msg" class="message"></div>
+    <div id="result-label" style="font-size:0.85rem;color:#888;margin-bottom:10px;"></div>
+
+    <div class="card" style="padding:0;">
+      <div class="table-wrapper">
+        <table id="appointments-table">
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th>Patient</th>
+              <th>Doctor</th>
+              <th>Specialization</th>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Reason</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="appointments-tbody">
+            <tr>
+              <td colspan="9" class="loading-text">Loading appointments...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    let allAppointments = [];
+
+    async function loadAppointments() {
+      document.getElementById('appointments-tbody').innerHTML =
+        '<tr><td colspan="9" class="loading-text">Loading...</td></tr>';
+      hideMessage('appt-msg');
+
+      // GET /api/appointments — returns all appointments
+      const response = await getAllAppointments();
+
+      if (response.success) {
+        // response.data is array of AppointmentResponse:
+        // { id, patientId, patientName, patientPhone, doctorId, doctorName,
+        //   doctorSpecialization, appointmentDate, appointmentTime, status,
+        //   reasonForVisit, notes, tokenNumber }
+        allAppointments = response.data;
+        filterAppointments();
+      } else {
+        showMessage('appt-msg', response.message || 'Failed to load appointments.', 'error');
+        document.getElementById('appointments-tbody').innerHTML =
+          '<tr><td colspan="9" class="loading-text">Could not load data.</td></tr>';
+      }
+    }
+
+    function filterAppointments() {
+      const searchVal = document.getElementById('search-input').value.toLowerCase();
+      const statusVal = document.getElementById('filter-status').value;
+
+      const filtered = allAppointments.filter(function (a) {
+        const matchStatus = statusVal === 'all' || a.status === statusVal;
+        const matchSearch = !searchVal ||
+          (a.patientName    || '').toLowerCase().includes(searchVal) ||
+          (a.doctorName     || '').toLowerCase().includes(searchVal) ||
+          (a.reasonForVisit || '').toLowerCase().includes(searchVal);
+        return matchStatus && matchSearch;
+      });
+
+      document.getElementById('result-label').textContent =
+        'Showing ' + filtered.length + ' of ' + allAppointments.length + ' appointments';
+
+      renderAppointmentsTable(filtered);
+    }
+
+    function renderAppointmentsTable(appointments) {
+      const tbody = document.getElementById('appointments-tbody');
+
+      if (appointments.length === 0) {
+        tbody.innerHTML =
+          '<tr><td colspan="9"><div class="empty-state"><span class="icon">📋</span><p>No appointments found.</p></div></td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = appointments.map(function (a) {
+        // Build action buttons based on current status
+        let actions = '';
+        if (a.status === 'PENDING') {
+          actions +=
+            '<button class="btn btn-success btn-sm" onclick="handleAction(' + a.id + ', \'confirm\')">Confirm</button> ';
+        }
+        if (a.status === 'CONFIRMED') {
+          actions +=
+            '<button class="btn btn-primary btn-sm" onclick="handleAction(' + a.id + ', \'complete\')">Complete</button> ';
+        }
+        if (a.status === 'PENDING' || a.status === 'CONFIRMED') {
+          actions +=
+            '<button class="btn btn-danger btn-sm" onclick="handleAction(' + a.id + ', \'cancel\')">Cancel</button>';
+        }
+        if (!actions) {
+          actions = '<span style="color:#ccc;font-size:0.8rem;">—</span>';
+        }
+
+        return `
+          <tr>
+            <td><strong style="color:#1a5276;">#${a.tokenNumber}</strong></td>
+            <td>
+              <div>${escHtml(a.patientName)}</div>
+              <div style="font-size:0.78rem;color:#aaa;">${escHtml(a.patientPhone || '')}</div>
+            </td>
+            <td>Dr. ${escHtml(a.doctorName)}</td>
+            <td>${escHtml(a.doctorSpecialization || '—')}</td>
+            <td>${escHtml(a.appointmentDate || '—')}</td>
+            <td>${escHtml(a.appointmentTime || '—')}</td>
+            <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"
+                title="${escHtml(a.reasonForVisit)}">${escHtml(a.reasonForVisit)}</td>
+            <td>${getStatusBadge(a.status)}</td>
+            <td>
+              <div class="flex-gap">
+                ${actions}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function handleAction(appointmentId, action) {
+      const confirmMessages = {
+        confirm:  'Confirm this appointment?',
+        cancel:   'Cancel this appointment?',
+        complete: 'Mark this appointment as completed?'
+      };
+
+      if (!confirm(confirmMessages[action])) return;
+
+      let response;
+
+      if (action === 'confirm') {
+        // PUT /api/appointments/{id}/confirm
+        response = await confirmAppointment(appointmentId);
+      } else if (action === 'cancel') {
+        // PUT /api/appointments/{id}/cancel
+        response = await cancelAppointment(appointmentId);
+      } else if (action === 'complete') {
+        // PUT /api/appointments/{id}/complete
+        response = await completeAppointment(appointmentId);
+      }
+
+      if (response.success) {
+        showMessage('appt-msg', response.message, 'success');
+        loadAppointments(); // Refresh table
+      } else {
+        showMessage('appt-msg', response.message || 'Action failed.', 'error');
+      }
+    }
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    loadAppointments();
+  </script>
+</body>
+</html>

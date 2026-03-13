@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard - HMS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="index.html" class="brand">🏥 <span>MediCare</span> HMS</a>
+    <div class="nav">
+      <a href="index.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="doctors.html">Doctors</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="book-appointment.html">Book</a>
+    </div>
+    <div id="nav-right"></div>
+  </nav>
+
+  <div class="page-wrapper">
+
+    <div class="page-actions">
+      <div>
+        <div class="page-title">Admin Dashboard</div>
+        <div class="page-subtitle" id="last-updated">Loading statistics...</div>
+      </div>
+      <button class="btn btn-secondary" id="refresh-btn" onclick="loadDashboard()">Refresh</button>
+    </div>
+
+    <div id="dashboard-msg" class="message"></div>
+
+    <!-- ── Section 1: People counts ── -->
+    <div class="card-title" style="margin-bottom:12px;">People</div>
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:28px;">
+      <div class="stat-card">
+        <div class="stat-number" id="d-total-patients">—</div>
+        <div class="stat-label">Total Patients</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-number" id="d-total-doctors">—</div>
+        <div class="stat-label">Total Doctors</div>
+      </div>
+      <div class="stat-card teal">
+        <div class="stat-number" id="d-active-doctors">—</div>
+        <div class="stat-label">Active Doctors</div>
+      </div>
+    </div>
+
+    <!-- ── Section 2: Appointment counts ── -->
+    <div class="card-title" style="margin-bottom:12px;">Appointments</div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-number" id="d-total-appts">—</div>
+        <div class="stat-label">Total Appointments</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-number" id="d-pending">—</div>
+        <div class="stat-label">Pending</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-number" id="d-confirmed">—</div>
+        <div class="stat-label">Confirmed</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-number" id="d-completed">—</div>
+        <div class="stat-label">Completed</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-number" id="d-cancelled">—</div>
+        <div class="stat-label">Cancelled</div>
+      </div>
+      <div class="stat-card teal">
+        <div class="stat-number" id="d-today">—</div>
+        <div class="stat-label">Today's Appointments</div>
+      </div>
+    </div>
+
+    <!-- ── Section 3: Quick Actions ── -->
+    <div class="card">
+      <div class="card-title">Quick Actions</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="register.html"           class="btn btn-secondary">+ Register Patient</a>
+        <a href="add-doctor.html"         class="btn btn-secondary">+ Add Doctor</a>
+        <a href="book-appointment.html"   class="btn btn-secondary">+ Book Appointment</a>
+        <a href="appointments.html"       class="btn btn-secondary">View All Appointments</a>
+        <a href="doctors.html"            class="btn btn-secondary">Manage Doctors</a>
+      </div>
+    </div>
+
+    <!-- ── Section 4: Recent Appointments ── -->
+    <div class="card" style="padding:0;">
+      <div style="padding:16px 20px;border-bottom:1px solid #eef0f3;display:flex;align-items:center;justify-content:space-between;">
+        <div class="card-title" style="margin:0;border:none;padding:0;">Recent Appointments</div>
+        <a href="appointments.html" class="btn btn-secondary btn-sm">View All</a>
+      </div>
+      <div class="table-wrapper" style="border-radius:0 0 8px 8px;border:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th>Patient</th>
+              <th>Doctor</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="recent-tbody">
+            <tr>
+              <td colspan="6" class="loading-text">Loading...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    async function loadDashboard() {
+      document.getElementById('refresh-btn').disabled = true;
+      document.getElementById('refresh-btn').textContent = 'Loading...';
+      hideMessage('dashboard-msg');
+
+      // Run both requests in parallel using Promise.all
+      const [statsResponse, apptResponse] = await Promise.all([
+        getDashboardStats(),   // GET /api/dashboard/stats
+        getAllAppointments()    // GET /api/appointments
+      ]);
+
+      document.getElementById('refresh-btn').disabled = false;
+      document.getElementById('refresh-btn').textContent = 'Refresh';
+
+      // ── Populate stats ──
+      if (statsResponse.success) {
+        // DashboardStatsResponse fields:
+        // totalPatients, totalDoctors, activeDoctors, totalAppointments,
+        // pendingAppointments, confirmedAppointments, cancelledAppointments,
+        // completedAppointments, todayAppointments
+        const s = statsResponse.data;
+        document.getElementById('d-total-patients').textContent = s.totalPatients;
+        document.getElementById('d-total-doctors').textContent  = s.totalDoctors;
+        document.getElementById('d-active-doctors').textContent = s.activeDoctors;
+        document.getElementById('d-total-appts').textContent    = s.totalAppointments;
+        document.getElementById('d-pending').textContent        = s.pendingAppointments;
+        document.getElementById('d-confirmed').textContent      = s.confirmedAppointments;
+        document.getElementById('d-completed').textContent      = s.completedAppointments;
+        document.getElementById('d-cancelled').textContent      = s.cancelledAppointments;
+        document.getElementById('d-today').textContent          = s.todayAppointments;
+
+        const now = new Date();
+        document.getElementById('last-updated').textContent =
+          'Last updated: ' + now.toLocaleTimeString();
+      } else {
+        showMessage('dashboard-msg', statsResponse.message || 'Failed to load stats.', 'error');
+      }
+
+      // ── Populate recent appointments table ──
+      if (apptResponse.success) {
+        // Show the 8 most recently added (last in array = most recent)
+        const recent = apptResponse.data.slice(-8).reverse();
+        renderRecentTable(recent);
+      }
+    }
+
+    function renderRecentTable(appointments) {
+      const tbody = document.getElementById('recent-tbody');
+
+      if (!appointments.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="6"><div class="empty-state"><span class="icon">📋</span><p>No appointments yet.</p></div></td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = appointments.map(function (a) {
+        let actions = '';
+        if (a.status === 'PENDING') {
+          actions += '<button class="btn btn-success btn-sm" onclick="quickAction(' + a.id + ', \'confirm\')">Confirm</button> ';
+          actions += '<button class="btn btn-danger btn-sm"  onclick="quickAction(' + a.id + ', \'cancel\')">Cancel</button>';
+        } else if (a.status === 'CONFIRMED') {
+          actions += '<button class="btn btn-danger btn-sm" onclick="quickAction(' + a.id + ', \'cancel\')">Cancel</button>';
+        }
+
+        return `
+          <tr>
+            <td><strong style="color:#1a5276;">#${a.tokenNumber}</strong></td>
+            <td>${escHtml(a.patientName)}</td>
+            <td>Dr. ${escHtml(a.doctorName)}</td>
+            <td>${escHtml(a.appointmentDate || '—')}</td>
+            <td>${getStatusBadge(a.status)}</td>
+            <td>
+              <div class="flex-gap">
+                ${actions || '<span style="color:#ccc;font-size:0.8rem;">—</span>'}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function quickAction(appointmentId, action) {
+      if (!confirm(action === 'confirm' ? 'Confirm this appointment?' : 'Cancel this appointment?')) {
+        return;
+      }
+
+      const response = action === 'confirm'
+        ? await confirmAppointment(appointmentId)   // PUT /api/appointments/{id}/confirm
+        : await cancelAppointment(appointmentId);   // PUT /api/appointments/{id}/cancel
+
+      if (response.success) {
+        showMessage('dashboard-msg', response.message, 'success');
+        loadDashboard();
+      } else {
+        showMessage('dashboard-msg', response.message || 'Action failed.', 'error');
+      }
+    }
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

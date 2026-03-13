@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doctors - HMS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="index.html" class="brand">🏥 <span>MediCare</span> HMS</a>
+    <div class="nav">
+      <a href="index.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="doctors.html">Doctors</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="book-appointment.html">Book</a>
+    </div>
+    <div id="nav-right"></div>
+  </nav>
+
+  <div class="page-wrapper">
+
+    <div class="page-actions">
+      <div>
+        <div class="page-title">Our Doctors</div>
+        <div class="page-subtitle">Browse our specialist doctors</div>
+      </div>
+      <a href="add-doctor.html" class="btn btn-primary">+ Add Doctor</a>
+    </div>
+
+    <!-- Filter toolbar -->
+    <div class="toolbar">
+      <input type="text" id="search-input" class="search-box"
+             placeholder="Search by name or specialization..."
+             oninput="filterDoctors()" />
+      <select id="filter-status" onchange="filterDoctors()">
+        <option value="all">All Doctors</option>
+        <option value="active">Active Only</option>
+        <option value="inactive">Inactive</option>
+      </select>
+      <button class="btn btn-secondary" onclick="loadDoctors()">Refresh</button>
+    </div>
+
+    <div id="doctors-msg" class="message"></div>
+    <div id="result-label" style="font-size:0.85rem;color:#888;margin-bottom:12px;"></div>
+
+    <!-- Doctors render here as cards -->
+    <div id="doctors-grid" class="doctors-grid">
+      <div class="loading-text">Loading doctors...</div>
+    </div>
+
+  </div>
+
+  <!-- Add Doctor Modal (inline, no library needed) -->
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    let allDoctors = [];
+
+    async function loadDoctors() {
+      document.getElementById('doctors-grid').innerHTML = '<div class="loading-text">Loading doctors...</div>';
+      hideMessage('doctors-msg');
+
+      // GET /api/doctors — returns all doctors (active and inactive)
+      const response = await getAllDoctors();
+
+      if (response.success) {
+        // response.data is an array of DoctorResponse objects
+        // DoctorResponse fields: id, fullName, specialization, email, phone,
+        //                         qualification, experienceYears, availableDays,
+        //                         consultationFee, isActive
+        allDoctors = response.data;
+        filterDoctors();
+      } else {
+        showMessage('doctors-msg', response.message || 'Failed to load doctors.', 'error');
+        document.getElementById('doctors-grid').innerHTML = '<div class="empty-state"><span class="icon">👨‍⚕️</span><p>No doctors found.</p></div>';
+      }
+    }
+
+    function filterDoctors() {
+      const searchVal  = document.getElementById('search-input').value.toLowerCase();
+      const statusVal  = document.getElementById('filter-status').value;
+
+      const filtered = allDoctors.filter(function (d) {
+        const matchSearch = !searchVal ||
+          d.fullName.toLowerCase().includes(searchVal) ||
+          (d.specialization || '').toLowerCase().includes(searchVal);
+
+        const matchStatus =
+          statusVal === 'all' ||
+          (statusVal === 'active'   && d.isActive  === true) ||
+          (statusVal === 'inactive' && d.isActive  === false);
+
+        return matchSearch && matchStatus;
+      });
+
+      document.getElementById('result-label').textContent =
+        'Showing ' + filtered.length + ' of ' + allDoctors.length + ' doctors';
+
+      renderDoctorCards(filtered);
+    }
+
+    function renderDoctorCards(doctors) {
+      const grid = document.getElementById('doctors-grid');
+
+      if (doctors.length === 0) {
+        grid.innerHTML = '<div class="empty-state"><span class="icon">👨‍⚕️</span><p>No doctors match your search.</p></div>';
+        return;
+      }
+
+      grid.innerHTML = doctors.map(function (d) {
+        // First letter of name for avatar
+        const initial = d.fullName ? d.fullName.charAt(0).toUpperCase() : '?';
+        const statusBadge = d.isActive
+          ? '<span class="badge badge-confirmed">Active</span>'
+          : '<span class="badge badge-cancelled">Inactive</span>';
+
+        return `
+          <div class="doctor-card">
+            <div class="doctor-card-header">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                ${statusBadge}
+              </div>
+              <div class="doctor-avatar">${initial}</div>
+              <div class="doctor-name">Dr. ${escHtml(d.fullName)}</div>
+              <div class="doctor-spec">${escHtml(d.specialization || '')}</div>
+            </div>
+
+            <div class="doctor-card-body">
+              ${d.qualification ? `
+                <div class="doctor-detail-row">
+                  <span class="doctor-detail-label">Qualification</span>
+                  <span>${escHtml(d.qualification)}</span>
+                </div>` : ''}
+              ${d.experienceYears != null ? `
+                <div class="doctor-detail-row">
+                  <span class="doctor-detail-label">Experience</span>
+                  <span>${d.experienceYears} years</span>
+                </div>` : ''}
+              ${d.phone ? `
+                <div class="doctor-detail-row">
+                  <span class="doctor-detail-label">Phone</span>
+                  <span>${escHtml(d.phone)}</span>
+                </div>` : ''}
+              ${d.availableDays ? `
+                <div class="doctor-detail-row">
+                  <span class="doctor-detail-label">Available</span>
+                  <span>${escHtml(d.availableDays)}</span>
+                </div>` : ''}
+              ${d.email ? `
+                <div class="doctor-detail-row">
+                  <span class="doctor-detail-label">Email</span>
+                  <span>${escHtml(d.email)}</span>
+                </div>` : ''}
+            </div>
+
+            <div class="doctor-card-footer">
+              <div class="doctor-fee">
+                ${d.consultationFee != null ? '₹' + d.consultationFee : 'Fee N/A'}
+              </div>
+              <div class="flex-gap">
+                ${d.isActive
+                  ? `<a href="book-appointment.html?doctorId=${d.id}" class="btn btn-primary btn-sm">Book</a>`
+                  : ''}
+                ${d.isActive
+                  ? `<button class="btn btn-danger btn-sm" onclick="handleDeactivate(${d.id}, '${escHtml(d.fullName)}')">Deactivate</button>`
+                  : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleDeactivate(doctorId, doctorName) {
+      if (!confirm('Deactivate Dr. ' + doctorName + '? They will no longer be available for bookings.')) {
+        return;
+      }
+
+      // DELETE /api/doctors/{id}
+      const response = await deactivateDoctor(doctorId);
+
+      if (response.success) {
+        showMessage('doctors-msg', 'Dr. ' + doctorName + ' has been deactivated.', 'success');
+        loadDoctors(); // Refresh the list
+      } else {
+        showMessage('doctors-msg', response.message || 'Failed to deactivate doctor.', 'error');
+      }
+    }
+
+    // Escape HTML to prevent XSS
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    loadDoctors();
+  </script>
+</body>
+</html>

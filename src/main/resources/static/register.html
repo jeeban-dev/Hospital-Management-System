@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register Patient - HMS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="index.html" class="brand">🏥 <span>MediCare</span> HMS</a>
+    <div class="nav">
+      <a href="index.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="doctors.html">Doctors</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="book-appointment.html">Book</a>
+    </div>
+    <div id="nav-right"></div>
+  </nav>
+
+  <div class="auth-wrapper">
+    <div class="auth-card">
+
+      <div class="auth-logo">
+        <span class="icon">🏥</span>
+        <h2>Patient Registration</h2>
+        <p>Create your account to book appointments</p>
+      </div>
+
+      <!-- Backend success/error message displayed here -->
+      <div id="reg-msg" class="message"></div>
+
+      <form id="register-form" novalidate>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Full Name <span class="required">*</span></label>
+            <!--
+              Backend expects: fullName
+              Validation: @NotBlank, @Size(min=2, max=100)
+            -->
+            <input type="text" id="fullName" placeholder="e.g. Ravi Kumar" />
+            <div id="err-fullName" class="field-error"></div>
+          </div>
+          <div class="form-group">
+            <label>Email Address <span class="required">*</span></label>
+            <!-- Backend expects: email — @NotBlank, @Email -->
+            <input type="email" id="email" placeholder="ravi@email.com" />
+            <div id="err-email" class="field-error"></div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Password <span class="required">*</span></label>
+            <!-- Backend expects: password — @NotBlank, @Size(min=6) -->
+            <input type="password" id="password" placeholder="Minimum 6 characters" />
+            <div id="err-password" class="field-error"></div>
+          </div>
+          <div class="form-group">
+            <label>Phone Number <span class="required">*</span></label>
+            <!-- Backend expects: phone — @Pattern(regexp="^[0-9]{10}$") -->
+            <input type="tel" id="phone" placeholder="10-digit number" maxlength="10" />
+            <div id="err-phone" class="field-error"></div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Date of Birth</label>
+            <!-- Backend expects: dateOfBirth as String in "yyyy-MM-dd" format -->
+            <input type="date" id="dateOfBirth" />
+          </div>
+          <div class="form-group">
+            <label>Gender</label>
+            <!-- Backend validation: @Pattern(regexp="^(Male|Female|Other)$") -->
+            <select id="gender">
+              <option value="">-- Select --</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Blood Group</label>
+            <!-- Backend validation: @Pattern allows A+, A-, B+, B-, O+, O-, AB+, AB- -->
+            <select id="bloodGroup">
+              <option value="">-- Select --</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Address</label>
+            <!-- No backend validation — optional -->
+            <input type="text" id="address" placeholder="City, State" />
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-full mt-16" id="reg-btn" onclick="submitRegister()">
+          Register
+        </button>
+
+      </form>
+
+      <div class="auth-switch">
+        Already have an account? <a href="login.html">Login here</a>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    async function submitRegister() {
+      // Clear previous errors
+      clearAllFieldErrors('register-form');
+      hideMessage('reg-msg');
+
+      // Read field values
+      const fullName   = document.getElementById('fullName').value.trim();
+      const email      = document.getElementById('email').value.trim();
+      const password   = document.getElementById('password').value;
+      const phone      = document.getElementById('phone').value.trim();
+      const dateOfBirth = document.getElementById('dateOfBirth').value;
+      const gender     = document.getElementById('gender').value;
+      const bloodGroup = document.getElementById('bloodGroup').value;
+      const address    = document.getElementById('address').value.trim();
+
+      // Client-side validation before hitting backend
+      let hasError = false;
+
+      if (isEmpty(fullName)) {
+        document.getElementById('err-fullName').textContent = 'Full name is required.';
+        document.getElementById('err-fullName').style.display = 'block';
+        document.getElementById('fullName').classList.add('input-error');
+        hasError = true;
+      }
+      if (isEmpty(email) || !isValidEmail(email)) {
+        document.getElementById('err-email').textContent = 'Valid email is required.';
+        document.getElementById('err-email').style.display = 'block';
+        document.getElementById('email').classList.add('input-error');
+        hasError = true;
+      }
+      if (isEmpty(password) || password.length < 6) {
+        document.getElementById('err-password').textContent = 'Password must be at least 6 characters.';
+        document.getElementById('err-password').style.display = 'block';
+        document.getElementById('password').classList.add('input-error');
+        hasError = true;
+      }
+      if (isEmpty(phone) || !isValidPhone(phone)) {
+        document.getElementById('err-phone').textContent = 'Phone must be exactly 10 digits.';
+        document.getElementById('err-phone').style.display = 'block';
+        document.getElementById('phone').classList.add('input-error');
+        hasError = true;
+      }
+
+      if (hasError) return;
+
+      // Build the request body to match PatientRegisterRequest DTO
+      const payload = {
+        fullName: fullName,
+        email:    email,
+        password: password,
+        phone:    phone
+      };
+      // Only include optional fields if they have a value
+      if (dateOfBirth) payload.dateOfBirth = dateOfBirth;
+      if (gender)      payload.gender      = gender;
+      if (bloodGroup)  payload.bloodGroup  = bloodGroup;
+      if (address)     payload.address     = address;
+
+      // Disable button while request is in flight
+      const btn = document.getElementById('reg-btn');
+      btn.disabled = true;
+      btn.textContent = 'Registering...';
+
+      // POST /api/patients/register
+      const response = await registerPatient(payload);
+
+      btn.disabled = false;
+      btn.textContent = 'Register';
+
+      if (response.success) {
+        // response.data is PatientResponse: { id, fullName, email, phone, ... }
+        showMessage('reg-msg', 'Registration successful! Welcome, ' + response.data.fullName + '. Please login.', 'success');
+        document.getElementById('register-form').reset();
+        setTimeout(function () {
+          window.location.href = 'login.html';
+        }, 2000);
+      } else {
+        // Check if backend returned field validation errors in response.data
+        if (response.data && typeof response.data === 'object') {
+          showFieldErrors(response.data);
+        }
+        showMessage('reg-msg', response.message || 'Registration failed.', 'error');
+      }
+    }
+  </script>
+</body>
+</html>

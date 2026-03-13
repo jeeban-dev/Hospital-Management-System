@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Add Doctor - HMS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="index.html" class="brand">🏥 <span>MediCare</span> HMS</a>
+    <div class="nav">
+      <a href="index.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="doctors.html">Doctors</a>
+      <a href="appointments.html">Appointments</a>
+    </div>
+    <div id="nav-right"></div>
+  </nav>
+
+  <div class="page-wrapper" style="max-width:700px;">
+
+    <div class="page-title">Add New Doctor</div>
+    <div class="page-subtitle">Register a doctor to the hospital</div>
+
+    <div class="card">
+      <div class="card-title">Doctor Details</div>
+
+      <div id="add-doc-msg" class="message"></div>
+
+      <form id="add-doctor-form" novalidate>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Full Name <span class="required">*</span></label>
+            <!--
+              Backend DoctorRequest: fullName — @NotBlank, @Size(min=2, max=100)
+            -->
+            <input type="text" id="fullName" placeholder="e.g. Priya Sharma" />
+            <div id="err-fullName" class="field-error"></div>
+          </div>
+          <div class="form-group">
+            <label>Specialization <span class="required">*</span></label>
+            <!-- Backend DoctorRequest: specialization — @NotBlank -->
+            <select id="specialization">
+              <option value="">-- Select --</option>
+              <option>General Medicine</option>
+              <option>Cardiology</option>
+              <option>Neurology</option>
+              <option>Orthopedics</option>
+              <option>Pediatrics</option>
+              <option>Dermatology</option>
+              <option>Gynecology</option>
+              <option>Ophthalmology</option>
+              <option>ENT</option>
+              <option>Psychiatry</option>
+              <option>Oncology</option>
+              <option>Urology</option>
+              <option>Gastroenterology</option>
+            </select>
+            <div id="err-specialization" class="field-error"></div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Email</label>
+            <!-- Backend DoctorRequest: email — @Email (optional) -->
+            <input type="email" id="email" placeholder="doctor@hospital.com" />
+            <div id="err-email" class="field-error"></div>
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <!-- Backend DoctorRequest: phone — @Pattern(regexp="^[0-9]{10}$") optional -->
+            <input type="tel" id="phone" placeholder="10-digit number" maxlength="10" />
+            <div id="err-phone" class="field-error"></div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Qualification</label>
+            <!-- No validation — optional free text -->
+            <input type="text" id="qualification" placeholder="e.g. MBBS, MD Cardiology" />
+          </div>
+          <div class="form-group">
+            <label>Experience (Years)</label>
+            <!-- Backend DoctorRequest: experienceYears — @Min(0) @Max(60) -->
+            <input type="number" id="experienceYears" placeholder="e.g. 10" min="0" max="60" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Available Days</label>
+            <!-- No validation — optional free text -->
+            <input type="text" id="availableDays" placeholder="e.g. Mon,Tue,Wed,Thu,Fri" />
+          </div>
+          <div class="form-group">
+            <label>Consultation Fee (₹)</label>
+            <!-- Backend DoctorRequest: consultationFee — @DecimalMin("0.0") -->
+            <input type="number" id="consultationFee" placeholder="e.g. 500" min="0" />
+          </div>
+        </div>
+
+        <div class="flex-gap mt-16">
+          <button type="button" class="btn btn-primary" id="add-doc-btn" onclick="submitAddDoctor()">
+            Add Doctor
+          </button>
+          <a href="doctors.html" class="btn btn-secondary">Cancel</a>
+        </div>
+
+      </form>
+    </div>
+
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    async function submitAddDoctor() {
+      clearAllFieldErrors('add-doctor-form');
+      hideMessage('add-doc-msg');
+
+      const fullName       = document.getElementById('fullName').value.trim();
+      const specialization = document.getElementById('specialization').value;
+      const email          = document.getElementById('email').value.trim();
+      const phone          = document.getElementById('phone').value.trim();
+      const qualification  = document.getElementById('qualification').value.trim();
+      const experienceYears = document.getElementById('experienceYears').value;
+      const availableDays  = document.getElementById('availableDays').value.trim();
+      const consultationFee = document.getElementById('consultationFee').value;
+
+      // Client-side validation for required fields
+      let hasError = false;
+
+      if (isEmpty(fullName)) {
+        document.getElementById('err-fullName').textContent = 'Doctor name is required.';
+        document.getElementById('err-fullName').style.display = 'block';
+        document.getElementById('fullName').classList.add('input-error');
+        hasError = true;
+      }
+      if (isEmpty(specialization)) {
+        document.getElementById('err-specialization').textContent = 'Specialization is required.';
+        document.getElementById('err-specialization').style.display = 'block';
+        document.getElementById('specialization').classList.add('input-error');
+        hasError = true;
+      }
+      if (phone && !isValidPhone(phone)) {
+        document.getElementById('err-phone').textContent = 'Phone must be exactly 10 digits.';
+        document.getElementById('err-phone').style.display = 'block';
+        document.getElementById('phone').classList.add('input-error');
+        hasError = true;
+      }
+
+      if (hasError) return;
+
+      // Build DoctorRequest payload — only include optional fields if not empty
+      const payload = {
+        fullName:       fullName,
+        specialization: specialization
+      };
+      if (email)          payload.email           = email;
+      if (phone)          payload.phone           = phone;
+      if (qualification)  payload.qualification   = qualification;
+      if (experienceYears !== '') payload.experienceYears = parseInt(experienceYears);
+      if (availableDays)  payload.availableDays   = availableDays;
+      if (consultationFee !== '') payload.consultationFee = parseFloat(consultationFee);
+
+      const btn = document.getElementById('add-doc-btn');
+      btn.disabled = true;
+      btn.textContent = 'Adding...';
+
+      // POST /api/doctors
+      const response = await addDoctor(payload);
+
+      btn.disabled = false;
+      btn.textContent = 'Add Doctor';
+
+      if (response.success) {
+        // response.data is DoctorResponse: { id, fullName, specialization, ... }
+        showMessage('add-doc-msg', 'Dr. ' + response.data.fullName + ' added successfully!', 'success');
+        document.getElementById('add-doctor-form').reset();
+        setTimeout(function () {
+          window.location.href = 'doctors.html';
+        }, 1800);
+      } else {
+        if (response.data && typeof response.data === 'object') {
+          showFieldErrors(response.data);
+        }
+        showMessage('add-doc-msg', response.message || 'Failed to add doctor.', 'error');
+      }
+    }
+  </script>
+</body>
+</html>
