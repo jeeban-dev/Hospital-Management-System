@@ -1,8 +1,33 @@
-HELP.md
+# ================================
+# Maven
+# ================================
 target/
-.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+
+# Maven Wrapper
+.mvn/wrapper/maven-wrapper.jar
+
+# ================================
+# Logs
+# ================================
+logs/
+*.log
+
+# ================================
+# OS Generated Files
+# ================================
+.DS_Store
+Thumbs.db
+
+# ================================
+# Environment files
+# ================================
+.env
+
+# ================================
+# IDEs
+# ================================
 
 ### STS ###
 .apt_generated
@@ -14,10 +39,14 @@ target/
 .sts4-cache
 
 ### IntelliJ IDEA ###
-.idea
+.idea/
 *.iws
 *.iml
 *.ipr
+out/
+
+### VS Code ###
+.vscode/
 
 ### NetBeans ###
 /nbproject/private/
@@ -29,5 +58,21 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
-### VS Code ###
-.vscode/
+# ================================
+# Temporary Files
+# ================================
+*.swp
+*.tmp
+*.temp
+
+# ================================
+# Package Files
+# ================================
+*.jar
+*.war
+*.ear
+
+# ================================
+# Test / Coverage
+# ================================
+coverage/
